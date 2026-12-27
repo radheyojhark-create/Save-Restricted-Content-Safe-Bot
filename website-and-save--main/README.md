@@ -53,7 +53,9 @@ on that same volume, also set `STREAM_CACHE_DIR`, `STREAM_LINKS_FILE`, and `STRE
 to paths under `/app/data`. Copy existing catalog/cache files to the volume before changing those
 paths; the bot cannot recover data that Railway has already discarded.
 
-The Railway deployment uses `railway.json`, builds the existing Dockerfile, and checks `/health`.
+The Railway deployment is configured at the repository root and builds the app from
+`website-and-save--main/` using the root Dockerfile. Railway should use the repository root as its
+Root Directory; the deployment checks `/health`.
 The health endpoint returns success only while both the website process and bot subprocess are
 running. The bot subprocess is restarted with backoff after an unexpected exit; SIGTERM drains
 workers for `WORKER_SHUTDOWN_TIMEOUT` seconds before pending jobs are left for recovery. Keep one
