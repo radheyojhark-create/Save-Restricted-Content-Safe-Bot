@@ -4,6 +4,7 @@
 from pyrogram import filters, Client
 from safe_repo import app
 from pyromod import listen
+from pyromod.exceptions import ListenerTimeout
 import random
 import os
 import re
@@ -24,6 +25,24 @@ from pyrogram.errors import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def describe_code_delivery(code):
+    code_type = getattr(code, "type", None)
+    type_name = getattr(code_type, "__name__", str(code_type))
+    type_name = type_name.rsplit(".", 1)[-1].lower()
+
+    if "sms" in type_name:
+        return "SMS"
+    if "call" in type_name:
+        return "phone call"
+    if "flash" in type_name:
+        return "Telegram flash call"
+    if "app" in type_name:
+        return "official Telegram app notification"
+    if "email" in type_name:
+        return "email"
+    return "Telegram's available login-code channel"
 
 
 def normalize_phone_number(value):
@@ -101,7 +120,7 @@ async def generate_session(_, message):
             filters=filters.text,
             timeout=300,
         )
-    except asyncio.TimeoutError:
+    except (asyncio.TimeoutError, ListenerTimeout):
         await message.reply_text("⏰ Login cancelled: phone number was not received in time.")
         return
 
@@ -115,26 +134,52 @@ async def generate_session(_, message):
     client = None
     try:
         await message.reply_text("📲 Sending OTP...")
-        client = Client(f"session_{user_id}", api_id, api_hash)
+        client = Client(
+            f"session_{user_id}",
+            api_id,
+            api_hash,
+            in_memory=True,
+        )
         await client.connect()
         code = await client.send_code(phone_number)
+        delivery = describe_code_delivery(code)
         await message.reply_text(
-            "✅ Telegram accepted the login-code request. Check the official Telegram app's "
-            "“Telegram” service chat on a device where this number is already logged in; "
-            "Telegram may deliver the code in-app instead of by SMS."
+            f"✅ Telegram accepted the login-code request.\n"
+            f"Delivery method: **{delivery}**.\n"
+            "For app delivery, check the official Telegram app's **Telegram** service chat "
+            "on a device where this number is already logged in.\n"
+            "Reply `resend` here if Telegram did not deliver it."
         )
-        try:
-            otp_code = await _.ask(
-                user_id,
-                "Enter the Telegram OTP. Spaces are optional.",
-                filters=filters.text,
-                timeout=600,
-            )
-        except asyncio.TimeoutError:
-            await message.reply_text("⏰ Login cancelled: OTP was not received in time.")
-            return
+        while True:
+            try:
+                otp_code = await _.ask(
+                    user_id,
+                    "Enter the Telegram OTP. Reply `resend` to request it again. Spaces are optional.",
+                    filters=filters.text,
+                    timeout=600,
+                )
+            except (asyncio.TimeoutError, ListenerTimeout):
+                await message.reply_text("⏰ Login cancelled: OTP was not received in time.")
+                return
 
-        phone_code = "".join((otp_code.text or "").split())
+            otp_text = (otp_code.text or "").strip()
+            if otp_text.lower() in {"resend", "/resend", "again"}:
+                try:
+                    code = await client.resend_code(phone_number, code.phone_code_hash)
+                    delivery = describe_code_delivery(code)
+                    await otp_code.reply_text(
+                        f"📲 Resent Telegram login code.\n"
+                        f"Delivery method: **{delivery}**.\n"
+                        "Enter the new OTP, or reply `resend` again."
+                    )
+                except FloodWait as error:
+                    await otp_code.reply_text(
+                        f"Telegram rate-limited the resend. Try again in {error.value} seconds."
+                    )
+                continue
+            break
+
+        phone_code = "".join(otp_text.split())
         try:
             await client.sign_in(phone_number, code.phone_code_hash, phone_code)
         except SessionPasswordNeeded:
@@ -145,7 +190,7 @@ async def generate_session(_, message):
                     filters=filters.text,
                     timeout=300,
                 )
-            except asyncio.TimeoutError:
+            except (asyncio.TimeoutError, ListenerTimeout):
                 await message.reply_text("⏰ Login cancelled: password was not received in time.")
                 return
             await client.check_password(password=(password_msg.text or ""))
