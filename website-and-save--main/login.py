@@ -6,6 +6,7 @@ from safe_repo import app
 from pyromod import listen
 import random
 import os
+import re
 import string
 import asyncio
 import logging
@@ -23,6 +24,16 @@ from pyrogram.errors import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def normalize_phone_number(value):
+    phone_number = re.sub(r"[\s().-]", "", value.strip())
+    if phone_number.startswith("00"):
+        phone_number = f"+{phone_number[2:]}"
+    if not re.fullmatch(r"\+[1-9]\d{6,14}", phone_number):
+        return None
+    return phone_number
+
 
 def generate_random_name(length=7):
     characters = string.ascii_letters + string.digits
@@ -94,9 +105,11 @@ async def generate_session(_, message):
         await message.reply_text("⏰ Login cancelled: phone number was not received in time.")
         return
 
-    phone_number = (number.text or "").strip()
+    phone_number = normalize_phone_number(number.text or "")
     if not phone_number:
-        await message.reply_text("Please send a valid phone number with its country code.")
+        await message.reply_text(
+            "Please send a valid phone number with its country code, for example +19876543210."
+        )
         return
 
     client = None
@@ -105,6 +118,11 @@ async def generate_session(_, message):
         client = Client(f"session_{user_id}", api_id, api_hash)
         await client.connect()
         code = await client.send_code(phone_number)
+        await message.reply_text(
+            "✅ Telegram accepted the login-code request. Check the official Telegram app's "
+            "“Telegram” service chat on a device where this number is already logged in; "
+            "Telegram may deliver the code in-app instead of by SMS."
+        )
         try:
             otp_code = await _.ask(
                 user_id,
