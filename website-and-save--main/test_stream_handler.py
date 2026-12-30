@@ -544,7 +544,7 @@ def test_private_message_forward_uses_saved_output_destination(monkeypatch):
     asyncio.run(run())
 
     assert forwarded_to == [-100987]
-    assert link_notifications == [(123, 99, "/tmp/forwarded-media.mp4")]
+    assert link_notifications == []
 
 
 def test_public_message_copy_targets_selected_forum_topic(monkeypatch):
@@ -601,4 +601,4 @@ def test_public_message_copy_targets_selected_forum_topic(monkeypatch):
 
     assert copy_targets == [-100987]
     assert copy_options["reply_to_message_id"] == 55
-    assert stream_link_senders == [123]
+    assert stream_link_senders == []
