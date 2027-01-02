@@ -143,6 +143,7 @@ async def generate_session(_, message):
         await client.connect()
         code = await client.send_code(phone_number)
         delivery = describe_code_delivery(code)
+        logger.info("Telegram login code request accepted; delivery method: %s", delivery)
         await message.reply_text(
             f"✅ Telegram accepted the login-code request.\n"
             f"Delivery method: **{delivery}**.\n"
@@ -167,6 +168,7 @@ async def generate_session(_, message):
                 try:
                     code = await client.resend_code(phone_number, code.phone_code_hash)
                     delivery = describe_code_delivery(code)
+                    logger.info("Telegram login code resent; delivery method: %s", delivery)
                     await otp_code.reply_text(
                         f"📲 Resent Telegram login code.\n"
                         f"Delivery method: **{delivery}**.\n"
