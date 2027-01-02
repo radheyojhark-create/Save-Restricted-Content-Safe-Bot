@@ -84,7 +84,9 @@ ID yourself. Use `/setprogresssticker off` to disable it. The selected ID is per
 deployments. Alternatively, set `PROGRESS_STICKER_FILE_ID` manually. Unicode emoji in the
 progress text remain as a fallback. The sticker is sent once per transfer and deleted when the
 transfer reaches 100%. All runtime variables are listed in `.env.example`; never commit real
-tokens or connection strings.
+tokens or connection strings. For local development, copy `.env.example` to `.env` and fill in
+`API_ID`, `API_HASH`, and `BOT_TOKEN`. The application loads `.env` from this directory
+automatically; `.env` is ignored by Git.
 
 Use `/archive` to copy a video you sent to the bot into your configured study group (reply to
 the video with `/archive`), or `/archive <creator-provided direct HTTPS video-file URL>` to
