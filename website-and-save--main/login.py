@@ -11,6 +11,7 @@ import re
 import string
 import asyncio
 import logging
+import uuid
 from safe_repo.core.mongo import db
 from safe_repo.core.func import subscribe, chk_user
 from config import API_ID as api_id, API_HASH as api_hash, CLONE_LOG_CHANNEL
@@ -135,7 +136,7 @@ async def generate_session(_, message):
     try:
         await message.reply_text("📲 Sending OTP...")
         client = Client(
-            f"session_{user_id}",
+            f"login_{user_id}_{uuid.uuid4().hex}",
             api_id,
             api_hash,
             in_memory=True,
