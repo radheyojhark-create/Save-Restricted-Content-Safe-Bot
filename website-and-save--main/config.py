@@ -10,6 +10,8 @@ load_dotenv(Path(__file__).with_name(".env"))
 
 def _required_env(name):
     value = os.environ.get(name, "").strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+        value = value[1:-1].strip()
     if not value:
         raise RuntimeError(f"Required environment variable {name} is not set.")
     return value
